@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="icon" href="data:," />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/brand/jakarta.woff2"
+    />
+    <title>Last Bench • The secret note</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main tabindex="-1">
+      <header>
+        <strong><span>Last</span> Bench</strong>
+        <span class="objective">Get the note to <b>Meera</b></span>
+        <div class="timer"><time>01:00</time></div>
+        <button
+          id="pause"
+          aria-label="Pause and settings"
+          title="Pause and settings (Esc)"
+        ></button>
+        <div id="progress"></div>
+      </header>
+      <section>
+        <canvas></canvas><svg id="path"><path /></svg>
+        <div id="seats"></div>
+        <div id="note" aria-hidden="true"></div>
+      </section>
+      <footer>
+        <div class="guidance">
+          <span id="holding"></span>
+          <div role="status"></div>
+          <span id="watching"></span>
+        </div>
+        <nav></nav>
+      </footer>
+      <div id="modal" role="dialog" aria-modal="true" aria-label="Game menu">
+        <article>Opening the classroom…</article>
+      </div>
+    </main>
+    <script type="module" src="/game.js"></script>
+  </body>
+</html>

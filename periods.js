@@ -29,7 +29,7 @@ export const periods = [
     title: "The library key",
     subject: "Science",
     goal: 2,
-    seconds: 45,
+    seconds: 39,
     stops: [4],
     par: 3,
     patrol: 1750,
@@ -51,14 +51,16 @@ export const periods = [
   },
 ];
 const key = "lastbench.day.1";
-export function readDay() {
+export function readDay(storage) {
   let data;
   try {
-    data = JSON.parse(localStorage.getItem(key));
+    data = JSON.parse((storage ?? localStorage).getItem(key));
   } catch {}
   const records = periods.map((p, i) => {
     const r = data?.records?.[i];
-    return Number.isFinite(r?.best) && r.best > 0 && r.best <= p.seconds
+    // The original third period allowed 45 seconds. Its historic times still count.
+    const maximum = i === 2 ? 45 : p.seconds;
+    return Number.isFinite(r?.best) && r.best > 0 && r.best <= maximum
       ? { best: r.best, star: r.star === true }
       : null;
   });

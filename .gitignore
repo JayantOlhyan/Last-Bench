@@ -41,3 +41,13 @@ dist/
 !/public/how-to-play.mp4
 !/public/first-bell.jpg
 !/journey.test.js
+!/class-ui.js
+!/campaign.js
+!/campaign.test.js
+!/class.css
+!/lessons.js
+!/generate.js
+!/boards.json
+!/solutions.json
+!/class-check.js
+!/c-layout.js

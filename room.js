@@ -121,7 +121,7 @@ export function room(canvas, onReady) {
   fill.position.set(2, 4, 7);
   scene.add(fill);
   for (let i = -12; i < 12; i++)
-    for (let j = -2; j < 8; j++)
+    for (let j = -2; j < 17; j++)
       box(
         fixed,
         [0xbaa68c, 0xc9b79d, 0xc2b19b][Math.abs(i * 17 + j * 7) % 3],
@@ -225,13 +225,14 @@ export function room(canvas, onReady) {
         );
     }
   }
+  const furniture = group(scene);
   function plant(x, z) {
-    cone(fixed, 0xbc4c29, x, 0.4, z, 0.45, 0.29, 0.8);
-    cone(fixed, 0xe07f46, x, 0.76, z, 0.49, 0.48, 0.17);
+    cone(furniture, 0xbc4c29, x, 0.4, z, 0.45, 0.29, 0.8);
+    cone(furniture, 0xe07f46, x, 0.76, z, 0.49, 0.48, 0.17);
     for (let j = 0; j < 13; j++) {
       const a = j * 2.4;
       const leaf = ball(
-        fixed,
+        furniture,
         [0x206940, 0x69a53b, 0x95bb38][j % 3],
         x + 0.32 * Math.cos(a),
         1.12 + j * 0.03,
@@ -247,11 +248,11 @@ export function room(canvas, onReady) {
   plant(-6.1, -2.2);
   plant(6, 4);
   plant(-6.1, 6);
-  box(fixed, wood, 4.45, 0.68, -2.1, 2.34, 1.36, 1.1);
-  box(fixed, 0xe39348, 4.45, 1.39, -2.1, 2.58, 0.12, 1.3, 0.04);
+  box(furniture, wood, 4.45, 0.68, -2.1, 2.34, 1.36, 1.1);
+  box(furniture, 0xe39348, 4.45, 1.39, -2.1, 2.58, 0.12, 1.3, 0.04);
   for (let i = 0; i < 5; i++)
     box(
-      fixed,
+      furniture,
       [teal, white, 0xbc4638][i % 3],
       4,
       1.51 + i * 0.1,
@@ -260,10 +261,10 @@ export function room(canvas, onReady) {
       0.1,
       0.65,
     ).rotation.y = i * 0.17;
-  ball(fixed, 0x329eca, 5.1, 2, -2, 0.43);
+  ball(furniture, 0x329eca, 5.1, 2, -2, 0.43);
   for (let i = 0; i < 5; i++)
     ball(
-      fixed,
+      furniture,
       0x83b549,
       5.1 + 0.3 * Math.cos(i * 2),
       2 + 0.3 * Math.sin(i * 2),
@@ -272,8 +273,9 @@ export function room(canvas, onReady) {
       0.16,
       0.13,
     );
-  cone(fixed, ink, 5.1, 1.54, -2, 0.08, 0.28, 0.18);
+  cone(furniture, ink, 5.1, 1.54, -2, 0.08, 0.28, 0.18);
   // Fan the two side walls out towards the viewer.
+  bake(furniture);
   sides.children.forEach((o) => {
     const sign = Math.sign(o.position.x);
     o.position.x += sign * (o.position.z - 1.2) * 0.31;
@@ -601,5 +603,103 @@ export function room(canvas, onReady) {
     cam.updateProjectionMatrix();
     renderer.render(scene, cam);
   }
-  return { resize, draw };
+  // The campaign shares the original desk meshes. Static beats need a draw only
+  // when a patrol or a pose changes, not every time the HUD ticks.
+  const extras = [],
+    staff = [teacher];
+  const pupils = people.slice(0, 12);
+  const clone = (base, tint) => {
+    const root = base.root.clone();
+    if (tint)
+      root.traverse((o) => {
+        if (o.isMesh) {
+          o.material = o.material.clone();
+          o.material.color.set(tint);
+        }
+      });
+    scene.add(root);
+    extras.push(root);
+    const body = root.children[0];
+    return { root, body, arm: body.children[0], head: body.children[1] };
+  };
+  function classroom(p, turn, focus, cover) {
+    const size = p.cols * p.rows;
+    while (pupils.length < size) pupils.push(clone(pupils[pupils.length % 12]));
+    while (staff.length < p.staff)
+      staff.push(
+        clone(teacher, [0xffffff, 0xff9bcf, 0x99bbff, 0xc5ff94][staff.length]),
+      );
+    sides.visible = p.cols <= 4;
+    furniture.visible = p.cols <= 4 && p.staff === 1;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    const a = 1.02,
+      pitch = 2.5 * Math.sin(a);
+    const top = 5.12,
+      bottom = (p.rows - 1) * pitch + 1.4;
+    const s = Math.min(w / (p.cols * 2.52 + 0.5), h / (top + bottom));
+    const center = (bottom - top) / 2;
+    Object.assign(cam, {
+      left: -w / s / 2,
+      right: w / s / 2,
+      top: h / s / 2,
+      bottom: -h / s / 2,
+      zoom: 1,
+      near: 0.1,
+      far: 90,
+    });
+    cam.position.set(
+      0,
+      30 * Math.sin(a),
+      30 * Math.cos(a) + (center - 0.48) / Math.sin(a),
+    );
+    cam.rotation.x = -a;
+    cam.updateProjectionMatrix();
+    const points = [];
+    pupils.forEach(({ root, head, arm }, i) => {
+      root.visible = i < size;
+      if (!root.visible) return;
+      const x = ((i % p.cols) - (p.cols - 1) / 2) * 2.52,
+        z = Math.floor(i / p.cols) * 2.5;
+      root.position.set(x, 0, z);
+      head.rotation.set(
+        i === focus ? -0.4 : 0,
+        i === focus ? -0.12 : Math.PI + 0.14 * Math.sin(i),
+        0,
+      );
+      arm.rotation.set(i === focus && cover ? 1.2 : 0, 0, 0);
+      points.push([
+        w / 2 + x * s,
+        h / 2 + (z * Math.sin(a) - center) * s,
+        2.28 * s,
+        (pitch - 0.12) * s,
+      ]);
+    });
+    staff.forEach(({ root, head }, j) => {
+      root.visible = j < p.staff;
+      if (!root.visible) return;
+      const lane = p.patrol[turn % 12][j].cells[0] ?? 0;
+      const pos =
+        p.staff === 1
+          ? ((lane % p.cols) - (p.cols - 1) / 2) * 1.75
+          : (j - (p.staff - 1) / 2) * 3.3;
+      root.position.set(pos, 0, -1.86);
+      head.rotation.set(
+        -0.22,
+        Math.sign((lane % p.cols) - (p.cols - 1) / 2) * 0.46,
+        0,
+      );
+    });
+    display({ question: turn % quiz.length, phase: "look" });
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, cam);
+    return points;
+  }
+  function leaveClass() {
+    sides.visible = furniture.visible = true;
+    extras.forEach((o) => (o.visible = false));
+    teacher.root.position.set(0, 0, -1.48);
+  }
+  return { resize, draw, classroom, leaveClass };
 }

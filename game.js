@@ -1,3 +1,5 @@
+import { classroomUI } from "./class-ui.js";
+import { loadBook, saveBook, settle } from "./campaign.js";
 import { periods, readDay, saveDay, complete } from "./periods.js";
 import {
   practice,
@@ -40,7 +42,37 @@ $("#pause").innerHTML = icon("pause");
 $("#note").innerHTML = icon("pass");
 $("#holding").innerHTML = icon("pass") + "<b></b>";
 $("#watching").innerHTML = icon("eye") + "<b></b>";
-const day = readDay();
+const day = readDay(),
+  book = loadBook(day);
+const campus = classroomUI(book, {
+  scene: () => scene,
+  gentle: () => gentle,
+  muted: () => mute,
+  sound,
+  mute() {
+    mute = !mute;
+    if (mute) hush();
+  },
+  reduce() {
+    gentle = !gentle;
+  },
+  leave(n) {
+    campus.close();
+    main.inert = false;
+    menu = "home";
+    lastView = "";
+    resize();
+    if (n) reset(n - 1);
+  },
+});
+function campaign(n = book.current, map = false) {
+  hush();
+  paused = false;
+  menu = "campaign";
+  modal.hidden = true;
+  main.inert = true;
+  campus.show(n, map);
+}
 let menu = "home",
   storageOK = true,
   helpReturn = "home";
@@ -106,6 +138,10 @@ const seats = names.map((_, i) => {
   return b;
 });
 function resize() {
+  if (menu === "campaign") {
+    campus.layout();
+    return;
+  }
   points = scene.resize();
   points.forEach(([x, y, s, h], i) =>
     Object.assign(seats[i].style, {
@@ -179,6 +215,9 @@ function leaveFilm() {
 function reset(level = g.level, practiceMode = false) {
   menu = "";
   if (!practiceMode) {
+    book.current = level + 1;
+    book.returnTo = 0;
+    saveBook(book);
     day.started = true;
     day.current = level;
     storageOK = saveDay(day);
@@ -193,6 +232,7 @@ function reset(level = g.level, practiceMode = false) {
   entrance();
 }
 function pause() {
+  if (menu === "campaign") return campus.pause();
   if (menu) {
     $("video")?.pause();
     return;
@@ -209,7 +249,8 @@ function resume() {
   render();
 }
 $("#pause").onclick = pause;
-$("#skipPractice").onclick = () => reset(day.current);
+$("#skipPractice").onclick = () =>
+  book.current > 4 ? campaign() : reset(day.current);
 
 function skip() {
   if (g.mode === "called") g.mode = "play";
@@ -246,25 +287,39 @@ function dialog(view) {
   const home = ["Home", () => show("home")];
   const levels = ["Timetable", () => show("levels")];
   const train = ["Guided practice", () => reset(0, true)];
-  const play = [
-    (day.started ? "Continue · " : "Play · ") + periods[day.current].title,
-    () => reset(day.current),
-  ];
+  const play =
+    book.current > 4
+      ? ["Continue · Level " + book.current, () => campaign()]
+      : [
+          (day.started ? "Continue · " : "Play · ") +
+            periods[day.current].title,
+          () => reset(day.current),
+        ];
   if (view === "home") {
     title = titleArt;
     copy = day.records.every(Boolean)
-      ? "Lunch break! Revisit any period and earn a star for a shorter route."
+      ? book.records.length +
+        " notes delivered. Level " +
+        book.current +
+        " of 200 · " +
+        book.coins +
+        " coins."
       : day.started
         ? "Period " + (day.current + 1) + " · " + periods[day.current].brief
         : "Lunch is almost here. You have the ball. Does Meera have the bat? Get your note to her without Ma’am seeing it.";
     opts = day.records.every(Boolean)
       ? [
+          play,
           ["Day recap", () => show("recap")],
           levels,
           train,
           ["Watch setup", () => film("home")],
         ]
       : [play, train, ["Watch setup · 12s", () => film("home")], levels];
+    opts.push([
+      "Class map · " + book.unlocked + "/200",
+      () => campaign(book.current, true),
+    ]);
   } else if (view === "levels") {
     title = "Timetable";
     copy =
@@ -274,7 +329,13 @@ function dialog(view) {
       () => reset(i),
       locked,
     ]);
-    opts.push(home);
+    opts.push(
+      [
+        "Class map · " + book.coins + " coins",
+        () => campaign(book.current, true),
+      ],
+      home,
+    );
   } else if (view === "film") {
     title = "The secret note";
     copy = filmMarkup;
@@ -293,6 +354,7 @@ function dialog(view) {
       day.records.filter((r) => r?.star).length +
       " / 4 route stars</b>";
     opts = [
+      ["Level 5 · After lunch", () => campaign(5)],
       ["Choose a period", () => show("levels")],
       ["Play again", () => reset(0)],
       home,
@@ -328,14 +390,18 @@ function dialog(view) {
     title = "Practice complete!";
     copy =
       "You drew Ma’am away and delivered the note. In class, her eyes move again after four seconds. Wait for a safe opening.";
-    opts = [
-      ["Play · " + periods[day.current].title, play[1]],
-      ["Practise again", train[1]],
-      home,
-    ];
+    opts = [[play[0], play[1]], ["Practise again", train[1]], home];
     sound("win");
   } else if (view === "win") {
     storageOK = complete(day, g);
+    const rewardCoins = settle(
+      book,
+      g,
+      g.level + 1,
+      level.seconds - g.time / 1000,
+      g.count <= level.par,
+    );
+    storageOK = saveBook(book) && storageOK;
     title = last ? "Day complete!" : "Meera got it!";
     const record = day.records[g.level];
     const reward =
@@ -353,11 +419,16 @@ function dialog(view) {
       record.best.toFixed(2) +
       "s<br><b>" +
       reward +
-      "</b>";
+      "</b><br>+" +
+      rewardCoins +
+      " coins · " +
+      book.coins +
+      " total";
     opts = [
       last
         ? ["Day recap", () => show("recap")]
         : ["Next · " + periods[g.level + 1].title, () => reset(g.level + 1)],
+      ...(last ? [["Level 5 · After lunch", () => campaign(5)]] : []),
       ["Retry", () => reset()],
       levels,
       home,
@@ -451,7 +522,10 @@ function set(el, v) {
   if (el.textContent !== v) el.textContent = v;
 }
 function render(force = false) {
+  if (menu === "campaign") return;
   main.classList.toggle("gentle", gentle);
+  if ($("#note").dataset.paper !== String(book.paper))
+    $("#note").dataset.paper = book.paper;
   const view =
     menu ||
     (paused ? "pause" : ["ready", "play"].includes(g.mode) ? "" : g.mode);
@@ -716,6 +790,11 @@ function render(force = false) {
 }
 window.addEventListener("keydown", (e) => {
   if (!scene || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (menu === "campaign") {
+    if (!e.repeat) campus.key(e);
+    else e.preventDefault();
+    return;
+  }
   main.classList.remove("touch");
   const k = e.key.toLowerCase();
   if (e.repeat) return e.preventDefault();
@@ -791,6 +870,7 @@ window.addEventListener("pointerdown", (e) => {
 function frame(now) {
   const dt = Math.max(0, now - previous);
   previous = now;
+  if (menu === "campaign") campus.frame(now);
   if (!paused && !menu) {
     if (["caught", "called"].includes(g.mode)) {
       until -= dt;
@@ -811,7 +891,7 @@ try {
     if (document.hidden) pause();
   });
   matchMedia("(orientation:portrait)").addEventListener("change", () => {
-    if (!menu) pause();
+    if (!menu || menu === "campaign") pause();
   });
   requestAnimationFrame(frame);
 } catch (error) {

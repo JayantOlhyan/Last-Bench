@@ -26,11 +26,6 @@ const $ = (s) => document.querySelector(s),
   modal = $("#modal"),
   nav = $("nav"),
   status = $("[role=status]");
-// Reserve the public badge footprint before the first seat projection.
-document.body.classList.toggle(
-  "hosted",
-  location.hostname.endsWith(".netlify.app"),
-);
 const actions = [
   ["pass", "Pass", "Space"],
   ["throw", "Throw", "T"],

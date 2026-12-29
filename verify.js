@@ -75,6 +75,12 @@ try {
         const desks = rect(".seat"),
           buttons = rect("nav button");
         const field = rect("section")[0];
+        const badge = rect("#nl-badge-frame")[0];
+        if (
+          badge &&
+          buttons.some((b) => b.bottom > badge.top && b.right > badge.left)
+        )
+          throw Error("Host badge overlaps the action tray");
         for (const [i, d] of desks.entries()) {
           if (
             d.left < field.left ||

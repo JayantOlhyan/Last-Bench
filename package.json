@@ -7,7 +7,8 @@
     "build": "vite build",
     "test": "node --test rules.test.js campaign.test.js",
     "check": "node verify.js && node recovery.js",
-    "campaign": "node class-check.js"
+    "campaign": "node class-check.js",
+    "balance": "node balance.js"
   },
   "dependencies": {
     "three": "^0.188.0"

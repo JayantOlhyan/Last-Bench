@@ -7,7 +7,7 @@ const b = await launch();
 const url = process.env.GAME_URL || "http://127.0.0.1:4178/";
 const errors = [];
 try {
-  for (const n of (process.env.LEVELS || "5,8,20,41,200")
+  for (const n of (process.env.LEVELS || "5,8,20,41,52,200")
     .split(",")
     .map(Number)) {
     const touch = n !== 5 && n !== 41;
@@ -35,9 +35,9 @@ try {
           JSON.stringify({
             current: n,
             records: Array(n - 1).fill({ best: 5 }),
-            coins: n === 8 ? 70 : 300,
-            ranks: n === 8 ? [0, 0, 0] : [3, 3, 3],
-            squad: n === 8 ? [] : [1, 2],
+            coins: n === 8 ? 70 : n === 52 ? 0 : 300,
+            ranks: n === 8 || n === 52 ? [0, 0, 0] : [3, 3, 3],
+            squad: n === 8 || n === 52 ? [] : [1, 2],
           }),
         );
     }, n);
@@ -85,7 +85,13 @@ try {
           requestAnimationFrame(sample);
         });
       }
-      if (level === 20) await snap("campaign-rail");
+      if (level === 20) {
+        await snap("campaign-rail");
+        await tap("Sneeze");
+        assert(await p.locator('[data-k="2"]').isDisabled());
+        await tap("Pause");
+        await tap("Retry");
+      }
       if (level === 5) {
         await key("Escape");
         await p.waitForSelector("#camp[data-page=pause]");
@@ -194,6 +200,24 @@ try {
       await tap("Return to 8");
       await tap("Upgrade & equip");
       assert.equal((await stored()).coins, 4);
+    }
+    if (n === 52) {
+      for (const [left, reward, total] of [
+        [2, 40, 40],
+        [1, 20, 60],
+      ]) {
+        assert.match(
+          await p.locator("#camp article").innerText(),
+          new RegExp("Win " + left + " × level 51"),
+        );
+        await tap("Replay 51 · +" + reward);
+        await run(51);
+        assert.equal((await stored()).coins, total);
+        await tap("Return to 52");
+      }
+      await tap("Upgrade & equip");
+      assert.equal((await stored()).coins, 10);
+      assert.equal((await stored()).ranks[1], 2);
     }
     if (touch) await tap("Play level " + n);
     else await key("Enter");

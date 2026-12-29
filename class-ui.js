@@ -5,6 +5,10 @@ import {
   coord,
   kids,
   grades,
+  training,
+  quietBeats,
+  durationFor,
+  recovery,
   papers,
   paper,
   equip,
@@ -19,6 +23,7 @@ import {
   use,
   trail,
   legal,
+  tooFar,
   risk,
   tick,
   patrolNames,
@@ -150,7 +155,8 @@ export function classroomUI(book, api) {
     for (const [i, k] of kids.entries()) {
       const r = book.ranks[i],
         price = grades[r],
-        beats = Math.min(3, r + 1) + (i === 2 ? 0 : 1);
+        beats = durationFor(i, Math.min(3, r + 1)),
+        waiting = book.unlocked < training[r];
       opts.push([
         "<b>" +
           k.name +
@@ -163,7 +169,11 @@ export function classroomUI(book, api) {
           " for " +
           beats +
           (beats === 1 ? " beat " : " beats ") +
-          (price ? "at next rank · " + price + " coins" : "· Max") +
+          (waiting
+            ? "at rank " + (r + 1) + " · Unlock at level " + training[r]
+            : price
+              ? "at next rank · " + price + " coins"
+              : "· Max") +
           "</small>",
         () => {
           if (buy(book, i)) {
@@ -171,7 +181,7 @@ export function classroomUI(book, api) {
             shop(n, i * 2);
           }
         },
-        !price || price > book.coins,
+        waiting || !price || price > book.coins,
       ]);
       opts.push([
         book.squad.includes(i) ? "On team" : "Equip",
@@ -190,7 +200,9 @@ export function classroomUI(book, api) {
     );
     screen(
       "Squad · " + book.coins + " coins",
-      "Two seats. Purchases replace the oldest pick. Only one cover works at once. Rest for three beats after its window.",
+      "Two seats. Purchases replace the oldest pick. After cover, wait " +
+        quietBeats +
+        " beats for a teammate or three for the same kid.",
       opts,
       "shop",
       focus,
@@ -261,7 +273,7 @@ export function classroomUI(book, api) {
         " coins.";
       if (short > 0) {
         const prev = n - 1;
-        const wins = Math.ceil(short / payout(prev));
+        const { wins, reward } = recovery(book, p);
         note +=
           "<br>Short " +
           short +
@@ -269,9 +281,10 @@ export function classroomUI(book, api) {
           wins +
           " × level " +
           prev +
-          " to return here.";
+          " to return here." +
+          (reward > payout(prev) ? " Includes a catch-up bonus." : "");
         opts.push([
-          "Replay " + prev + " · +" + payout(prev) + " coins",
+          "Replay " + prev + " · +" + reward + " coins",
           () => {
             book.returnTo = n;
             book.current = n;
@@ -308,7 +321,7 @@ export function classroomUI(book, api) {
   function rules(back) {
     screen(
       "After lunch",
-      "Land at each gold desk in order. A cross closes a desk. Pass one or throw two in a straight line. Avoid striped desks, including the sender and middle. Dashes show the next beat. Each landing or Wait shifts every patrol. The clock starts on your first action. Cover lasts for a few beats. Use the required skill before landing on a sealed desk.<br>Arrows select · Space pass · T throw · F wait · H holder · G target · Z overview · P/C/Q squad · Esc pause",
+      "Land at each gold desk in order. A cross closes a desk. Pass one or throw two in a straight line. Avoid striped desks, including the sender and middle. Dashes show the next beat. Each landing or Wait shifts every patrol. The clock starts on your first action. After cover ends, both kids rest for two beats. The last helper rests one extra beat. Use the required skill before landing on a sealed desk.<br>Arrows select · Space pass · T throw · F wait · H holder · G target · Z overview · P/C/Q squad · Esc pause",
       [["Got it", back]],
     );
   }
@@ -500,11 +513,28 @@ export function classroomUI(book, api) {
         legal(g, focus) ||
         (danger
           ? "Watched at " + coord(p, danger.seen) + " · Wait or use cover"
-          : (path.length === 2 ? "Pass" : "Throw") +
-            " to " +
-            coord(p, focus) +
-            " · Clear");
+          : tooFar(g, focus)
+            ? "Too far to finish in time · Choose a shorter route"
+            : (path.length === 2 ? "Pass" : "Throw") +
+              " to " +
+              coord(p, focus) +
+              " · Clear");
     }
+    if (holder === focus && tooFar(g, holder))
+      msg = "No spare beats · Move toward " + coord(p, target());
+    if (
+      holder === focus &&
+      g.p.gate &&
+      !g.stop &&
+      g.cool[g.p.gate.kid] &&
+      !g.effects[g.p.gate.kid]
+    )
+      msg =
+        kids[g.p.gate.kid].title +
+        " ready in " +
+        g.cool[g.p.gate.kid] +
+        " · Save it for " +
+        coord(p, target());
     find(".clue").textContent = toast || msg;
   }
   function select(i, followDesk = true) {
@@ -523,7 +553,10 @@ export function classroomUI(book, api) {
   function power(i) {
     if (flight || view !== "play") return;
     root.focus({ preventScroll: true });
-    if (!use(g, i)) toast = "Equip this skill or wait for recharge";
+    if (!use(g, i))
+      toast = g.ranks[i]
+        ? "Ready in " + g.cool[i] + " beats"
+        : "Equip this skill in Squad";
     else {
       toast =
         kids[i].name +
@@ -588,6 +621,7 @@ export function classroomUI(book, api) {
       n,
       Math.max(0.01, p.seconds - g.time / 1000),
       g.turn <= p.par,
+      back ? lesson(back) : undefined,
     );
     persist();
     api.sound(won ? "win" : "caught");
@@ -596,7 +630,13 @@ export function classroomUI(book, api) {
     else if (won && n < 200)
       opts.push(["Next · " + (n + 1), () => open(n + 1)]);
     opts.push(
-      [won ? "Replay · +" + payout(n) : "Retry", () => play(n)],
+      [
+        won
+          ? "Replay · +" +
+            (back === n + 1 ? recovery(book, lesson(back)).reward : payout(n))
+          : "Retry",
+        () => play(n),
+      ],
       ["Squad", () => shop(n)],
       ["Map", () => map(n)],
       ["Home", () => api.leave()],

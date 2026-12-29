@@ -14,10 +14,13 @@ import {
   skills,
   buy,
   missing,
+  recovery,
+  training,
   payout,
   paper,
   equip,
   legal,
+  tooFar,
 } from "./campaign.js";
 import { start, advance, act } from "./rules.js";
 const day = {
@@ -33,6 +36,7 @@ function finish(p, path, ranks) {
       assert(legal(g, b));
       assert(use(g, p.gate.kid));
     }
+    assert(!tooFar(g, b));
     assert(step(g, b), p.n + " " + g.reason);
     tick(g, 2300);
   }
@@ -156,12 +160,15 @@ test("All gates recover even after emptying the wallet", () => {
     }));
     b.unlocked = b.current = b.returnTo = d.n;
     b.coins = 0;
-    const needed = Math.ceil(missing(b, d) / payout(prev.n));
+    const needed = recovery(b, d).wins;
     maximum = Math.max(maximum, needed);
-    assert(needed <= 3);
+    assert(needed <= 2);
     for (let j = 0; j < needed; j++) {
       const g = finish(prev, paths[idx - 1], skills(b));
-      assert.equal(settle(b, g, prev.n, 10, false), payout(prev.n));
+      const { reward } = recovery(b, d);
+      assert(reward >= payout(prev.n) && reward <= 2 * payout(prev.n));
+      assert.equal(settle(b, g, prev.n, 10, false, d), reward);
+      assert.equal(settle(b, g, prev.n, 10, false, d), 0);
       assert.equal(b.current, d.n);
     }
     for (let i = 0; i < d.gate.rank; i++) assert(buy(b, d.gate.kid));
@@ -183,10 +190,11 @@ test("Old boards pay each new win exactly once, never practice or a timeout", ()
 test("Skills have different windows, capped ranks and recharging. Optional boards become safer.", () => {
   const b = fresh();
   b.coins = 500;
+  b.unlocked = 200;
   for (let k = 0; k < 3; k++) {
     for (let r = 1; r <= 3; r++) {
       assert(buy(b, k));
-      const g = begin(inflate({ ...boards[0] }), skills(b));
+      const g = begin(inflate({ ...boards[5] }), skills(b));
       assert(use(g, k));
       assert(!use(g, k));
       assert.equal(g.effects[k], r + Number(k !== 2));
@@ -228,6 +236,7 @@ test("All 200 board numbers, unique routes and clock curve", () => {
     assert(pressure < prev);
     prev = pressure;
     if (i < 4) continue;
+    assert(Math.abs(b.par - (i === 4 ? periods[3] : boards[i - 5]).par) <= 5);
     assert.equal(i + 1, b.n);
     assert.equal(b.rows * b.cols <= 100, true);
     const key = JSON.stringify([
@@ -288,7 +297,42 @@ test("Two equipped abilities cannot turn off every patrol together", () => {
   const p = inflate({ ...boards.at(-1) }),
     g = begin(p, [3, 3, 3]);
   assert(use(g, 0));
+  for (let i = 0; i < 6; i++) {
+    assert(!use(g, 1));
+    assert(step(g, g.holder));
+  }
   assert(use(g, 1));
   assert.deepEqual(g.effects, [0, 4, 0]);
   assert(!use(g, 0));
+});
+
+test("Training milestones apply to purchases, never to owned ranks", () => {
+  const b = fresh();
+  b.coins = 500;
+  for (let i = 0; i < 3; i++) {
+    b.unlocked = training[i];
+    assert(buy(b, 0));
+    const balance = b.coins;
+    assert(!buy(b, 0));
+    assert.equal(b.coins, balance);
+  }
+  const restored = loadBook(day, { getItem: () => JSON.stringify(b) });
+  assert.equal(restored.unlocked, 5);
+  assert.equal(skills(restored)[0], 3);
+  assert(use(begin(inflate({ ...boards[0] }), skills(restored)), 0));
+});
+test("A recovery supplement cannot pay twice, exceed the gap or follow a normal replay", () => {
+  const b = fresh(),
+    target = boards[3];
+  b.records = Array(7).fill({ best: 5, star: false });
+  b.unlocked = b.current = b.returnTo = 8;
+  b.coins = 0;
+  assert.equal(recovery(b, target).reward, 18);
+  const win = { mode: "win" };
+  assert.equal(settle(b, win, 7, 5, false, target), 18);
+  assert.equal(settle(b, win, 7, 5, false, target), 0);
+  assert.equal(settle(b, { mode: "win" }, 7, 5, false, target), 10);
+  b.returnTo = 0;
+  b.coins = 0;
+  assert.equal(settle(b, { mode: "win" }, 7, 5, false, target), 10);
 });

@@ -12,9 +12,9 @@ Use arrows or WASD to select a classmate. Space passes one desk, T throws two, Q
 
 From level 5, deliver to each gold desk in order. Stripes mark danger now. Dashes forecast the next patrol. Each landing or Wait (F) advances one beat. The bell starts on your first action. Use Note (H), Target (G) and Overview (Z) to navigate. Select a desk in the overview to zoom back in.
 
-Choose two classmates. Aarav (P) distracts column and diagonal patrols, Zoya (C) distracts row and corner patrols, and Isha (Q) shields the sender and middle desk. Only one cover works at a time. Each skill has three ranks. Some deliveries require active cover at the first stop.
+Choose two classmates. Aarav (P) distracts column and diagonal patrols, Zoya (C) distracts row and corner patrols, and Isha (Q) shields the sender and middle desk. After cover ends, allow two uncovered beats for a teammate or three for the same kid. New purchases of ranks 2 and 3 open at levels 31 and 91. Previously bought ranks stay available. Some deliveries require active cover at the first stop.
 
-Every successful replay earns coins again. A blocked level shows the shortfall, replay payout and number of wins needed. Stationery is cosmetic. There is no real money. Progress, coins and squad stay in local browser storage.
+Every successful replay earns coins again. A blocked level shows the shortfall, replay payout and number of wins needed. Returning directly to the previous level from a blocked delivery can earn up to double the regular reward to cover the missing coins. Stationery is cosmetic. There is no real money. Progress, coins and squad stay in local browser storage.
 
 ## Run locally
 
@@ -33,3 +33,5 @@ The game uses Three.js and locally bundled Plus Jakarta Sans. Their licence noti
 For the campaign browser checks, serve the build with `npx vite preview --host 127.0.0.1 --port 4178` and run `npm run campaign`. Set GAME_URL to test another preview. The browser tests use isolated profiles and seeded saves to reach late boards. Run `node c-layout.js` with the development server for the 100-desk viewport matrix.
 
 The first four boards use periods.js. The other 196 fixed layouts come from deterministic rules and a path search in generate.js. Run `node generate.js` to reproduce boards.json and solutions.json. The game loads only the boards. Tests replay the reference routes with the normal rules.
+
+Run `npm run balance -- --check` for deterministic timing, route, squad and spending checks across all 200 deliveries. Use `npm run balance -- balance.json --check` to save the measurements. Route counts include waits and stop at one billion. The skill search samples promising moves and does not prove optimal play.

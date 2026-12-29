@@ -21,6 +21,10 @@ export const kids = [
 ];
 export const papers = ["Cream", "Blue kite", "Rose stamp", "Mint grid"];
 export const grades = [18, 32, 46];
+// Purchased ranks from an older save always work, even before these shop milestones.
+export const training = [1, 31, 91];
+export const durationFor = (kid, rank) => rank + Number(kid !== 2);
+export const quietBeats = 2;
 export const payout = (n) => 10 + Math.floor((n - 1) / 10) * 2;
 export const coord = (p, i) =>
   String.fromCharCode(65 + (i % p.cols)) + (Math.floor(i / p.cols) + 1);
@@ -45,7 +49,8 @@ export function equip(book, k) {
 }
 export function buy(book, k) {
   const cost = grades[book.ranks[k]];
-  if (!cost || book.coins < cost) return false;
+  if (!cost || book.coins < cost || book.unlocked < training[book.ranks[k]])
+    return false;
   book.coins -= cost;
   book.ranks[k]++;
   equip(book, k);
@@ -112,7 +117,17 @@ export function saveBook(b, storage) {
     return false;
   }
 }
-export function settle(b, round, n, elapsed, star) {
+// A directed replay can pay up to twice the standard reward, only to
+// bridge the next skill shortfall. Never create a surplus from the bonus.
+export function recovery(book, target) {
+  const base = payout(target.n - 1);
+  const short = Math.max(0, missing(book, target) - book.coins);
+  return {
+    reward: Math.min(2 * base, Math.max(short, base)),
+    wins: Math.ceil(short / (2 * base)),
+  };
+}
+export function settle(b, round, n, elapsed, star, target) {
   if (
     round.mode !== "win" ||
     round.settled ||
@@ -131,10 +146,14 @@ export function settle(b, round, n, elapsed, star) {
     best: Math.min(old?.best ?? Infinity, elapsed),
     star: !!old?.star || star,
   };
-  b.coins += payout(n);
+  const reward =
+    old && b.returnTo === n + 1 && target?.n === n + 1 && target.n <= b.unlocked
+      ? recovery(b, target).reward
+      : payout(n);
+  b.coins += reward;
   b.unlocked = Math.min(200, b.records.length + 1);
   b.current = b.returnTo || Math.min(n + 1, b.unlocked);
-  return payout(n);
+  return reward;
 }
 export const patrolNames = ["Columns", "Rows", "Diagonal", "Corners"];
 export function sights(p, t) {
@@ -171,6 +190,23 @@ export function trail(p, a, b) {
   const d = Math.abs(x - u) + Math.abs(y - v);
   return d === 1 ? [a, b] : d === 2 && !p.noThrow ? [a, (a + b) / 2, b] : [];
 }
+// Even perfect cover cannot beat this optimistic distance. Ignore blocks
+// and patrols, so a warning never rules out a possible skill-assisted save.
+export function tooFar(g, b) {
+  const { p } = g;
+  let from = b,
+    left = p.limit - g.turn - 1;
+  const stride = p.noThrow ? 1 : 2;
+  for (let i = g.stop; i <= p.stops.length; i++) {
+    const end = p.stops[i] ?? p.goal;
+    const [x, y] = address(p, from),
+      [u, v] = address(p, end);
+    left -=
+      Math.ceil(Math.abs(x - u) / stride) + Math.ceil(Math.abs(y - v) / stride);
+    from = end;
+  }
+  return left < 0;
+}
 export function risk(g, path, delta = 0) {
   const { p } = g;
   for (const { kind, cells } of p.patrol[(g.turn + delta) % 12]) {
@@ -200,11 +236,15 @@ export function begin(p, ranks) {
 export function use(g, k) {
   if (!g || !["ready", "play"].includes(g.mode) || !g.ranks[k] || g.cool[k])
     return false;
-  const duration = (k === 2 ? 0 : 1) + g.ranks[k];
+  const duration = durationFor(k, g.ranks[k]);
   // A second distraction replaces cover, never stacks with it.
   g.effects.fill(0);
   g.effects[k] = duration;
-  g.cool[k] = duration + 3;
+  // End the alternating-ability loop. Even a fresh teammate needs two
+  // exposed beats before taking over. The original kid rests one more.
+  for (let j = 0; j < 3; j++)
+    g.cool[j] = Math.max(g.cool[j], duration + quietBeats);
+  g.cool[k] = duration + quietBeats + 1;
   g.uses[k]++;
   g.mode = "play";
   return true;
@@ -254,8 +294,9 @@ export function step(g, b) {
   if (b === g.p.goal) g.mode = "win";
   else if (g.turn >= g.p.limit) {
     g.mode = "loss";
-    g.reason =
-      "No beats left. Throw across clear desks or use cover to avoid waiting.";
+    g.reason = g.p.noThrow
+      ? "No beats left. Use cover to make short passes without waiting."
+      : "No beats left. Throw across clear desks or use cover to avoid waiting.";
   }
   return true;
 }

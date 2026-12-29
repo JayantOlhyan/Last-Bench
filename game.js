@@ -1,3 +1,4 @@
+import { cue, hush } from "./sounds.js";
 import { icon } from "./icons.js";
 import inverseLogo from "./brand/logo-horizontal-on-dark.png";
 import { room } from "./room.js";
@@ -38,34 +39,13 @@ let g = start(),
   toast = "",
   expiry = 0,
   previous = performance.now(),
-  lastView = "",
-  audio,
-  voice;
+  lastView = "";
 let gentle = matchMedia("(prefers-reduced-motion: reduce)").matches,
   mute = false;
 main.classList.toggle("touch", navigator.maxTouchPoints > 0);
 const name = (i) => (i === g.goal ? "Meera" : i === 2 ? "Tara" : names[i]);
-function sound(type) {
-  if (mute || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  audio.resume();
-  const o = audio.createOscillator(),
-    v = audio.createGain(),
-    a = audio.currentTime;
-  voice?.gain.setTargetAtTime(0.0001, a, 0.012);
-  voice = v;
-  o.type = "sine";
-  o.frequency.setValueAtTime(type === "oops" ? 430 : 300, a);
-  o.frequency.exponentialRampToValueAtTime(
-    type === "oops" ? 100 : 510,
-    a + 0.21,
-  );
-  v.gain.setValueAtTime(0, a);
-  v.gain.linearRampToValueAtTime(0.055, a + 0.025);
-  v.gain.exponentialRampToValueAtTime(0.0001, a + 0.31);
-  o.connect(v).connect(audio.destination);
-  o.start();
-  o.stop(a + 0.33);
+function sound(kind) {
+  if (!mute) cue(kind);
 }
 // Interface motion never gates actions or mutates the round clock.
 function move(el, frames, duration = 185) {
@@ -158,11 +138,12 @@ function commit(k) {
       175,
     );
   expiry = performance.now() + 1700;
-  if (!toast && g.mode === "play") sound();
+  if (!toast && g.mode === "play") sound(k);
   main.focus();
   render();
 }
 function reset(level = g.level) {
+  hush();
   g = start(level);
   paused = false;
   toast = "";
@@ -172,6 +153,7 @@ function reset(level = g.level) {
 }
 function pause() {
   if (paused || ["win", "loss"].includes(g.mode)) return;
+  hush();
   paused = true;
   render();
 }
@@ -202,7 +184,10 @@ function dialog(view) {
       { filter: "brightness(.78)" },
       { filter: "brightness(1)" },
     ]);
-  main.classList.toggle("scare", view === "caught" && !gentle);
+  main.classList.toggle(
+    "scare",
+    (view === "caught" || view === "called") && !gentle,
+  );
   if (!view) {
     main.focus({ preventScroll: true });
     return;
@@ -227,7 +212,7 @@ function dialog(view) {
       view === "caught" ? "“Read it to the whole class!”" : "“" + g.line + "”";
     opts = [["Skip", skip]];
     until = 800;
-    if (!gentle) sound("oops");
+    if (!gentle) sound(view);
   } else if (view === "win") {
     title = "Meera got it!";
     const elapsed = (60000 - g.time) / 1000;
@@ -242,9 +227,9 @@ function dialog(view) {
       best = " · Best " + record.toFixed(2) + "s";
     } catch {}
     copy =
-      "“" +
+      '<span class="punchline">“' +
       notes[g.level % notes.length] +
-      "”<br><br>" +
+      "”</span>" +
       g.count +
       " transfers · " +
       (g.time / 1000).toFixed(1) +
@@ -254,9 +239,10 @@ function dialog(view) {
       ["Next note", () => reset(g.level + 1)],
       ["Retry", () => reset()],
     ];
-    sound();
+    sound("win");
   } else {
     title = g.seen !== undefined ? "Caught!" : "Time’s up";
+    if (g.seen === undefined) sound("bell");
     copy = g.message;
     opts = [["Retry", () => reset()]];
   }
@@ -266,14 +252,14 @@ function dialog(view) {
     "</h1>" +
     (copy ? "<p>" + copy + "</p>" : "") +
     "<div></div>";
+  if (view === "win") article.insertAdjacentHTML("afterbegin", icon("star"));
   if (view === "pause" || view === "loss") {
     opts.push(
       [
         mute ? "Sound off" : "Sound on",
         (e) => {
           mute = !mute;
-          if (mute && voice)
-            voice.gain.setTargetAtTime(0.0001, audio.currentTime, 0.01);
+          if (mute) hush();
           e.target.textContent = mute ? "Sound off" : "Sound on";
         },
       ],
@@ -302,7 +288,7 @@ function dialog(view) {
     brand.className = "brand";
     article.prepend(brand);
   }
-  if (view === "caught" && !gentle)
+  if ((view === "caught" || view === "called") && !gentle)
     move(
       $("canvas"),
       [
@@ -344,7 +330,13 @@ function render(force = false) {
   const now = performance.now(),
     warn = warning(g),
     path = g.flight?.path || route(g);
-  scene.draw(g, now, gentle, view === "caught" && !gentle, force);
+  scene.draw(
+    g,
+    now,
+    gentle,
+    (view === "caught" || view === "called") && !gentle,
+    force,
+  );
   const sec = Math.ceil(g.time / 1000);
   set($("time"), sec === 60 ? "01:00" : "00:" + String(sec).padStart(2, "0"));
   $("time").style.color = sec < 11 ? "var(--risk)" : "";
@@ -395,24 +387,31 @@ function render(force = false) {
   const f = g.flight && !gentle ? 1 - g.flight.left / g.flight.duration : 0;
   const progress = f * f * (3 - 2 * f);
   $("#note").style.rotate = -12 + Math.sin(f * Math.PI) * 26 + "deg";
+  // The route and envelope share the same quadratic curve, including the desk offset.
   const line = $("#path path");
-  const length = Math.hypot(dx - x, dy - y) || 1;
-  const inset = Math.min(0.35, (s * 0.65) / length);
-  line.setAttribute(
-    "d",
-    "M" +
-      (x + (dx - x) * inset) +
-      " " +
-      (y + (dy - y) * inset) +
-      " L" +
-      (dx + (x - dx) * inset) +
-      " " +
-      (dy + (y - dy) * inset),
-  );
-  line.style.stroke = path.length ? "white" : "#d93422";
+  const offset = 0.64 * s;
+  const vertical = x === dx;
+  const arc = path.length === 3 ? 0.9 * s : 0.42 * s;
+  const bendX = vertical ? (x > points[1][0] ? -arc : arc * 0.45) : 0;
+  const bendY = vertical ? 0 : -arc;
+  const controlX = (x + dx) / 2 + offset + bendX,
+    controlY = (y + dy) / 2 + bendY;
+  const d =
+    g.focus === g.holder && !g.flight
+      ? ""
+      : `M${x + offset} ${y} Q${controlX} ${controlY} ${dx + offset} ${dy}`;
+  if (line.getAttribute("d") !== d) line.setAttribute("d", d);
+  line.style.stroke = path.length
+    ? g.flight
+      ? "#ffdc49"
+      : "white"
+    : "#f86436";
+  const bend = 2 * progress * (1 - progress);
+  $("#note").classList.toggle("airborne", Boolean(g.flight) && !gentle);
   Object.assign($("#note").style, {
-    left: x + (dx - x) * progress + 0.68 * s + "px",
-    top: y + (dy - y) * progress - Math.sin(f * Math.PI) * s * 0.75 + "px",
+    left: x + offset + (dx - x) * progress + bend * bendX + "px",
+    top: y + (dy - y) * progress + bend * bendY + "px",
+    scale: String(1 + bend * 0.56),
   });
   buttons.forEach((el, i) => {
     const key = actions[i][0],

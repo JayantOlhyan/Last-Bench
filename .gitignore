@@ -34,3 +34,5 @@ dist/
 !/public/three-LICENSE.txt
 /.github/*
 !/.github/README.md
+
+!/sounds.js

@@ -742,3 +742,119 @@ nav .risky small {
     height: 44px;
   }
 }
+/* A light paper edge and dark ink keep the note legible against shirts and desks. */
+#path {
+  filter: drop-shadow(0 0 1px #092419) drop-shadow(0 1px 1px #092419);
+  stroke-width: clamp(3px, 0.57vh, 6px);
+  stroke-dasharray: 5 8;
+}
+#note {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 2px 2px #0a2019);
+}
+#note.airborne {
+  filter: drop-shadow(0 0 3px #ffef8a) drop-shadow(0 2px 3px #081d17);
+}
+#note .art {
+  width: clamp(36px, 7.2vh, 76px);
+}
+.seat b {
+  font-size: clamp(12px, 1.8vh, 18px);
+}
+.scare article {
+  width: min(760px, 96%);
+  border-radius: 24px;
+  background: var(--paper);
+  padding: 16px 18px;
+}
+.scare article:before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 47%;
+  width: 22px;
+  height: 22px;
+  transform: rotate(45deg);
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
+  border-left: 3px solid var(--ink);
+}
+.scare h1 {
+  font-size: clamp(23px, 3.65vh, 36px);
+  line-height: 1.13;
+}
+.scare article div {
+  margin-top: 9px;
+}
+main[data-view="win"] article {
+  width: min(610px, 96%);
+}
+main[data-view="win"] article > .star {
+  width: clamp(54px, 9vh, 92px);
+  height: auto;
+  margin-top: -58px;
+  filter: drop-shadow(0 3px 0 var(--ink));
+}
+.punchline {
+  display: block;
+  font-weight: 800;
+  font-size: clamp(20px, 3.1vh, 30px);
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+  margin: 16px 0 22px;
+}
+main[data-view="win"] article p {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) {
+  #note .art {
+    width: 43px;
+  }
+  .seat b {
+    font-size: 11px;
+  }
+  .scare h1 {
+    font-size: 22px;
+  }
+  .punchline {
+    font-size: 21px;
+  }
+}
+@media (orientation: landscape) and (max-height: 539px) {
+  #note .art {
+    width: 29px;
+  }
+  .seat b {
+    font-size: 9px;
+  }
+  .scare article {
+    padding: 8px 14px;
+  }
+  .scare h1 {
+    font-size: 19px;
+  }
+  .scare #modal {
+    justify-items: start;
+  }
+  .scare article {
+    width: 61vw;
+  }
+  main[data-view="win"] article > .star {
+    width: 36px;
+    margin-top: -12px;
+  }
+  .punchline {
+    margin: 6px 0;
+    font-size: 18px;
+  }
+}
+.seat.watch i {
+  background: #182e23;
+  color: #fff3d9;
+  box-shadow: 0 0 0 1.5px #ff997c, 0 2px 3px #10281f99;
+  gap: 3px;
+}
+.seat.watch i .art {
+  stroke: #ff997c;
+  width: 1.55em;
+  height: 1.55em;
+}

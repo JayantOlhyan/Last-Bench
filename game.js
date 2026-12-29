@@ -26,6 +26,7 @@ import {
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("#modal"),
+  teacherLink = $("#teacher-link"),
   nav = $("nav"),
   status = $("[role=status]");
 const actions = [
@@ -486,6 +487,11 @@ function dialog(view) {
     if (!i) b.className = "primary";
     article.lastElementChild.append(b);
   });
+  if (view === "home") {
+    // Use the spare menu cell, or the short recap line once all periods are complete.
+    const slot = opts.length % 2 ? article.lastElementChild : article.querySelector(".copy");
+    slot.append(teacherLink);
+  }
   if (view === "film") playFilm(article);
   if (view === "pause") {
     const brand = new Image();
@@ -807,7 +813,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     if (k === "tab") {
-      const items = [...modal.querySelectorAll("button:enabled")];
+      const items = [...modal.querySelectorAll("button:enabled, a[href]")];
       const next =
         items.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
       items[(next + items.length) % items.length]?.focus();
@@ -898,4 +904,5 @@ try {
   console.error(error);
   $("article").innerHTML =
     'The classroom needs WebGL 2. Check graphics acceleration. <button onclick="location.reload()">Retry</button>';
+  $("article").append(teacherLink);
 }

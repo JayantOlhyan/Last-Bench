@@ -893,6 +893,20 @@ main[data-view="home"] article button:nth-child(-n + 2),
 main[data-view="levels"] article button {
   grid-column: 1/-1;
 }
+#teacher-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-align: center;
+  color: #14532d;
+  font-size: 13px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+.copy #teacher-link {
+  margin-left: 0.5em;
+}
 main[data-view="home"] article button {
   font-size: 15px;
   padding-inline: 5px;

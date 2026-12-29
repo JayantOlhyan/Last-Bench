@@ -15,9 +15,14 @@ try {
     p.getByRole("button", { name: label, exact: false }).first().tap();
   const seat = (i) => p.locator(".seat").nth(i).tap();
   const action = (k) => p.locator('button[data-action="' + k + '"]').tap();
+  // Sample the actual landing each animation frame during short patrol windows.
   const hold = (i) =>
-    p.waitForSelector(
-      ".seat:nth-child(" + (i + 1) + ')[aria-label*="holds note"]',
+    p.waitForFunction(
+      (index) =>
+        document
+          .querySelectorAll(".seat")
+          [index]?.ariaLabel?.includes("holds note"),
+      i,
     );
   const go = async (i, k) => {
     await seat(i);

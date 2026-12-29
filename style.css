@@ -1111,34 +1111,34 @@ article button {
 }
 
 /* Keep the public host’s 202 × 64 badge clear of every action. */
-body:has(#nl-badge-frame) main #modal {
+body:is(.hosted, :has(#nl-badge-frame)) main #modal {
   padding-bottom: max(72px, env(safe-area-inset-bottom));
   scroll-padding-bottom: 72px;
   align-items: safe center;
 }
 @media (orientation: portrait), (min-height: 540px) {
-  body:has(#nl-badge-frame) main {
+  body:is(.hosted, :has(#nl-badge-frame)) main {
     padding-bottom: max(60px, env(safe-area-inset-bottom));
   }
 }
 @media (orientation: landscape) and (max-height: 539px) {
-  body:has(#nl-badge-frame) footer {
+  body:is(.hosted, :has(#nl-badge-frame)) footer {
     padding-bottom: 68px;
   }
 }
 @media (orientation: landscape) and (max-height: 370px) {
-  body:has(#nl-badge-frame) nav {
+  body:is(.hosted, :has(#nl-badge-frame)) nav {
     gap: 5px;
   }
-  body:has(#nl-badge-frame) nav button:nth-child(n) {
-    min-height: 46px;
+  body:is(.hosted, :has(#nl-badge-frame)) nav button:nth-child(n) {
+    min-height: 48px;
     padding: 2px 1px 4px;
     gap: 1px;
   }
-  body:has(#nl-badge-frame) nav button:nth-child(n) .art {
+  body:is(.hosted, :has(#nl-badge-frame)) nav button:nth-child(n) .art {
     width: 21px;
   }
-  body:has(#nl-badge-frame) .guidance {
+  body:is(.hosted, :has(#nl-badge-frame)) .guidance {
     margin-bottom: 2px;
   }
 }

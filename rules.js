@@ -1,3 +1,4 @@
+import { periods } from "./periods.js";
 export const names = [
   "Tara",
   "Kabir",
@@ -21,16 +22,17 @@ export const quiz = [
 export const id = (i) => "ABC"[i % 3] + (1 + Math.floor(i / 3));
 export const lane = (c) => [c, c + 3, c + 6, c + 9];
 export function start(level = 0) {
-  const goal = level % 2 ? 0 : 2;
+  const { goal, seconds, patrol, order } = periods[level];
   return {
     level,
     goal,
-    order: [goal, 1, 2 - goal, 1],
+    order,
+    stop: 0,
     step: 0,
     watch: lane(goal),
     phase: "look",
-    left: 2000,
-    time: 60000,
+    left: level === 3 ? 7000 : patrol,
+    time: seconds * 1000,
     holder: 10,
     focus: 10,
     count: 0,
@@ -73,6 +75,11 @@ export function act(g, key) {
   if (!["ready", "play"].includes(g.mode)) return;
   if (key === "pass" || key === "throw") {
     if (g.flight) return "Wait for the note.";
+    const period = periods[g.level];
+    if (key === "throw" && period.noThrow)
+      return "Pass only this period. Pick an adjacent desk.";
+    if (g.focus === g.goal && g.stop < period.stops.length)
+      return "Deliver to " + names[period.stops[g.stop]] + " first.";
     const path = route(g);
     if (path.length !== (key === "pass" ? 2 : 3))
       return key === "pass"
@@ -119,9 +126,10 @@ export function act(g, key) {
 // Split at every state boundary. Detection always precedes receipt and bell.
 export function advance(g, ms) {
   while (ms > 0 && g.mode === "play") {
+    if (g.practice && !g.flight && g.phase !== "turn") break;
     const t = Math.min(ms, g.time, g.left, g.flight?.left ?? Infinity);
-    g.time -= t;
-    g.left -= t;
+    if (!g.practice) g.time -= t;
+    if (!g.practice || g.phase === "turn") g.left -= t;
     ms -= t;
     if (g.flight) g.flight.left -= t;
     if (!g.left) {
@@ -130,12 +138,14 @@ export function advance(g, ms) {
         g.watch = g.next;
         g.left = g.trick.repeat
           ? 4000
-          : { hand: 4000, pen: 3000, cough: 2000 }[g.trick.key];
+          : { hand: g.level === 1 ? 6000 : 4000, pen: 3000, cough: 2000 }[
+              g.trick.key
+            ];
       } else {
         g.step = (g.step + 1) % 4;
         g.watch = lane(g.order[g.step]);
         g.phase = "look";
-        g.left = 2000;
+        g.left = periods[g.level].patrol;
         if (g.trick?.key === "hand") g.question = g.answers % quiz.length;
         g.trick = null;
       }
@@ -146,6 +156,7 @@ export function advance(g, ms) {
       g.focus = g.holder = g.flight.path.at(-1);
       g.flight = null;
       g.count++;
+      if (g.holder === periods[g.level].stops[g.stop]) g.stop++;
       if (g.holder === g.goal) g.mode = "win";
     }
     if (!g.time && g.mode === "play") {

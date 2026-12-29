@@ -11,7 +11,10 @@ try {
     });
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto("http://127.0.0.1:5178");
+    await p.goto(process.env.GAME_URL || "http://127.0.0.1:5178");
+    await p.waitForSelector("article button");
+    if (touch) await p.tap("article button:first-child");
+    else await p.keyboard.press("Enter");
     await p.waitForSelector(".seat.watch", { timeout: 8000 });
     const key = (k) => p.keyboard.press(k);
     const hit = (s, k) => (touch ? p.tap(s) : key(k));

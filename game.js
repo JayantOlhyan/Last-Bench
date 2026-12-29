@@ -1,3 +1,12 @@
+import { periods, readDay, saveDay, complete } from "./periods.js";
+import {
+  practice,
+  timetable,
+  recap,
+  titleArt,
+  filmMarkup,
+  playFilm,
+} from "./journey.js";
 import { cue, hush } from "./sounds.js";
 import { icon } from "./icons.js";
 import inverseLogo from "./brand/logo-horizontal-on-dark.png";
@@ -31,7 +40,11 @@ $("#pause").innerHTML = icon("pause");
 $("#note").innerHTML = icon("pass");
 $("#holding").innerHTML = icon("pass") + "<b></b>";
 $("#watching").innerHTML = icon("eye") + "<b></b>";
-let g = start(),
+const day = readDay();
+let menu = "home",
+  storageOK = true,
+  helpReturn = "home";
+let g = start(day.current),
   scene,
   points,
   paused = false,
@@ -67,11 +80,6 @@ function entrance() {
       { opacity: 1, transform: "scale(1)" },
     ],
     310,
-  );
-  move(
-    nav,
-    [{ transform: "translateY(9px)" }, { transform: "translateY(0)" }],
-    240,
   );
 }
 const buttons = actions.map(([key, label, hint]) => {
@@ -123,7 +131,16 @@ function select(i) {
   render();
 }
 function commit(k) {
-  if (paused) return;
+  if (paused || menu) return;
+  if (g.practice) {
+    const step = practice(g, main.classList.contains("touch"));
+    if (g.focus !== step.target || k !== step.key) {
+      toast = "Try again · " + step.text;
+      expiry = performance.now() + 1600;
+      render();
+      return;
+    }
+  }
   if (g.mode === "ready") previous = performance.now();
   toast = act(g, k) || "";
   const button = buttons.find((el) => el.dataset.action === k);
@@ -142,9 +159,33 @@ function commit(k) {
   main.focus();
   render();
 }
-function reset(level = g.level) {
+function show(page) {
+  hush();
+  menu = page;
+  paused = false;
+  lastView = "";
+  render(true);
+}
+function film(from) {
+  helpReturn = from;
+  show("film");
+}
+function leaveFilm() {
+  if (helpReturn === "pause") {
+    menu = "";
+    pause();
+  } else show("home");
+}
+function reset(level = g.level, practiceMode = false) {
+  menu = "";
+  if (!practiceMode) {
+    day.started = true;
+    day.current = level;
+    storageOK = saveDay(day);
+  }
   hush();
   g = start(level);
+  g.practice = practiceMode;
   paused = false;
   toast = "";
   main.focus();
@@ -152,6 +193,10 @@ function reset(level = g.level) {
   entrance();
 }
 function pause() {
+  if (menu) {
+    $("video")?.pause();
+    return;
+  }
   if (paused || ["win", "loss"].includes(g.mode)) return;
   hush();
   paused = true;
@@ -164,18 +209,17 @@ function resume() {
   render();
 }
 $("#pause").onclick = pause;
+$("#skipPractice").onclick = () => reset(day.current);
+
 function skip() {
   if (g.mode === "called") g.mode = "play";
   if (g.mode === "caught") g.mode = "loss";
   main.focus();
   render();
 }
-const notes = [
-  "You brought the bat, right? I only brought the ball.",
-  "Mummy packed extra parathas. Swap?",
-  "I did the homework. In the wrong notebook.",
-];
 function dialog(view) {
+  $("video")?.pause();
+  if (view !== "film") $("video")?.remove();
   modal.hidden = !view;
   for (const e of main.children) if (e !== modal) e.inert = !!view;
   main.dataset.view = view;
@@ -197,15 +241,82 @@ function dialog(view) {
   let title,
     copy = "",
     opts = [];
-  if (view === "pause") {
-    title = g.mode === "ready" ? "Last Bench" : "Paused";
+  const level = periods[g.level],
+    last = g.level === periods.length - 1;
+  const home = ["Home", () => show("home")];
+  const levels = ["Timetable", () => show("levels")];
+  const train = ["Guided practice", () => reset(0, true)];
+  const play = [
+    (day.started ? "Continue · " : "Play · ") + periods[day.current].title,
+    () => reset(day.current),
+  ];
+  if (view === "home") {
+    title = titleArt;
+    copy = day.records.every(Boolean)
+      ? "Lunch break! Revisit any period and earn a star for a shorter route."
+      : day.started
+        ? "Period " + (day.current + 1) + " · " + periods[day.current].brief
+        : "Lunch is almost here. You have the ball. Does Meera have the bat? Get your note to her without Ma’am seeing it.";
+    opts = day.records.every(Boolean)
+      ? [
+          ["Day recap", () => show("recap")],
+          levels,
+          train,
+          ["Watch setup", () => film("home")],
+        ]
+      : [play, train, ["Watch setup · 12s", () => film("home")], levels];
+  } else if (view === "levels") {
+    title = "Timetable";
     copy =
-      "Get ✉ to ★ before the bell. Avoid every striped eye, even mid-throw. Dashes show where she’ll look next.<br>Pass one desk or throw two in a line. Raise a hand to answer the quiz. Reuse any trick and she watches the neighbours too.";
+      "Finish a period to unlock the next. Short routes earn optional stars.";
+    opts = timetable(day).map(([label, locked], i) => [
+      label,
+      () => reset(i),
+      locked,
+    ]);
+    opts.push(home);
+  } else if (view === "film") {
+    title = "The secret note";
+    copy = filmMarkup;
+    opts = [
+      ["Pause film", () => {}],
+      ["Skip to practice", train[1]],
+      ["Play now", play[1]],
+      [helpReturn === "pause" ? "Back to pause" : "Back", leaveFilm],
+    ];
+  } else if (view === "recap") {
+    title = "Lunch break!";
+    copy =
+      "Four notes delivered. Ma’am is opening the batting." +
+      recap(day) +
+      "<b>" +
+      day.records.filter((r) => r?.star).length +
+      " / 4 route stars</b>";
+    opts = [
+      ["Choose a period", () => show("levels")],
+      ["Play again", () => reset(0)],
+      home,
+    ];
+  } else if (view === "pause") {
+    title = g.practice ? "Practice paused" : "Paused";
+    copy =
+      (g.practice
+        ? "No timer. Follow the gold cues."
+        : "Period " +
+          (g.level + 1) +
+          " · " +
+          level.title +
+          "<br>" +
+          level.brief) +
+      "<br>Eyes catch moving paper. Dashes show the next turn. Pass one desk or throw two in a straight line. Repeated tricks expose neighbours.";
     if (!main.classList.contains("touch"))
       copy += "<br>Arrows / WASD select · H holder · Esc pause";
     opts = [
-      [g.mode === "ready" ? "Play" : "Resume", resume],
-      ["Retry", () => reset()],
+      ["Resume", resume],
+      ["Retry", () => reset(g.level, g.practice)],
+      ["Watch setup", () => film("pause")],
+      g.practice ? ["Skip practice", play[1]] : train,
+      home,
     ];
   } else if (view === "caught" || view === "called") {
     title =
@@ -213,44 +324,65 @@ function dialog(view) {
     opts = [["Skip", skip]];
     until = 800;
     if (!gentle) sound(view);
+  } else if (view === "win" && g.practice) {
+    title = "Practice complete!";
+    copy =
+      "You drew Ma’am away and delivered the note. In class, her eyes move again after four seconds. Wait for a safe opening.";
+    opts = [
+      ["Play · " + periods[day.current].title, play[1]],
+      ["Practise again", train[1]],
+      home,
+    ];
+    sound("win");
   } else if (view === "win") {
-    title = "Meera got it!";
-    const elapsed = (60000 - g.time) / 1000;
-    let best = "";
-    try {
-      const key = "lastbench-" + g.goal,
-        record = Math.min(
-          Number(localStorage.getItem(key)) || Infinity,
-          elapsed,
-        );
-      localStorage.setItem(key, record);
-      best = " · Best " + record.toFixed(2) + "s";
-    } catch {}
+    storageOK = complete(day, g);
+    title = last ? "Day complete!" : "Meera got it!";
+    const record = day.records[g.level];
+    const reward =
+      g.count <= level.par
+        ? "★ Route mastered"
+        : "Try " + level.par + " transfers for ★";
     copy =
       '<span class="punchline">“' +
-      notes[g.level % notes.length] +
+      level.note +
       "”</span>" +
       g.count +
       " transfers · " +
       (g.time / 1000).toFixed(1) +
-      "s left" +
-      best;
+      "s left · Best " +
+      record.best.toFixed(2) +
+      "s<br><b>" +
+      reward +
+      "</b>";
     opts = [
-      ["Next note", () => reset(g.level + 1)],
+      last
+        ? ["Day recap", () => show("recap")]
+        : ["Next · " + periods[g.level + 1].title, () => reset(g.level + 1)],
       ["Retry", () => reset()],
+      levels,
+      home,
     ];
     sound("win");
   } else {
     title = g.seen !== undefined ? "Caught!" : "Time’s up";
     if (g.seen === undefined) sound("bell");
-    copy = g.message;
-    opts = [["Retry", () => reset()]];
+    const tip =
+      g.seen === undefined
+        ? "Try a shorter route. " + level.brief
+        : g.trick?.repeat
+          ? "She remembered that trick. Use a different distraction."
+          : g.flight?.path[1] === g.seen && g.flight.path.length === 3
+            ? "Throws expose the middle desk too. Wait for all three desks to clear."
+            : "Keep the note still until the eyes move away. " + level.brief;
+    copy = g.message + "<br>" + tip;
+    opts = [["Retry", () => reset(g.level, g.practice)], train, levels, home];
   }
+  if (!storageOK) copy += "<br>Progress will last only for this session.";
   article.innerHTML =
     "<h1>" +
     title +
     "</h1>" +
-    (copy ? "<p>" + copy + "</p>" : "") +
+    (copy ? '<div class="copy">' + copy + "</div>" : "") +
     "<div></div>";
   if (view === "win") article.insertAdjacentHTML("afterbegin", icon("star"));
   if (view === "pause" || view === "loss") {
@@ -274,13 +406,16 @@ function dialog(view) {
       ],
     );
   }
-  opts.forEach(([label, fn], i) => {
+  opts.forEach(([label, fn, locked], i) => {
     const b = document.createElement("button");
-    b.textContent = label;
+    if (view === "levels") b.innerHTML = label;
+    else b.textContent = label;
+    b.disabled = !!locked;
     b.onclick = fn;
     if (!i) b.className = "primary";
-    article.querySelector("div").append(b);
+    article.lastElementChild.append(b);
   });
+  if (view === "film") playFilm(article);
   if (view === "pause") {
     const brand = new Image();
     brand.src = inverseLogo;
@@ -317,11 +452,9 @@ function set(el, v) {
 }
 function render(force = false) {
   main.classList.toggle("gentle", gentle);
-  const view = paused
-    ? "pause"
-    : ["ready", "play"].includes(g.mode)
-      ? ""
-      : g.mode;
+  const view =
+    menu ||
+    (paused ? "pause" : ["ready", "play"].includes(g.mode) ? "" : g.mode);
   if (view !== lastView || (!modal.hidden && !view)) {
     lastView = view;
     dialog(view);
@@ -337,10 +470,36 @@ function render(force = false) {
     (view === "caught" || view === "called") && !gentle,
     force,
   );
+  const period = periods[g.level],
+    target = period.stops[g.stop] ?? g.goal;
+  const guide = g.practice
+    ? practice(g, main.classList.contains("touch"))
+    : null;
+  main.classList.toggle("training", !!g.practice);
+  $("#skipPractice").hidden = !g.practice;
+  const objective = g.practice
+    ? "Practice"
+    : g.level +
+      1 +
+      " / 4 · " +
+      (target === g.goal ? "Reach Meera" : "Find " + name(target));
+  if ($(".objective").dataset.label !== objective) {
+    $(".objective").dataset.label = objective;
+    $(".objective").innerHTML =
+      objective + icon(target === g.goal ? "star" : "pass");
+  }
   const sec = Math.ceil(g.time / 1000);
-  set($("time"), sec === 60 ? "01:00" : "00:" + String(sec).padStart(2, "0"));
+  set(
+    $("time"),
+    g.practice
+      ? "∞"
+      : sec === 60
+        ? "01:00"
+        : "00:" + String(sec).padStart(2, "0"),
+  );
   $("time").style.color = sec < 11 ? "var(--risk)" : "";
-  $("#progress").style.transform = "scaleX(" + g.time / 60000 + ")";
+  $("#progress").style.transform =
+    "scaleX(" + g.time / (period.seconds * 1000) + ")";
   set($("#holding b"), "Note · " + name(g.holder));
   set(
     $("#watching b"),
@@ -357,11 +516,15 @@ function render(force = false) {
       (eye ? " watch" : "") +
       (next ? " next" : "") +
       (pick ? " pick" : "") +
-      (goal ? " goal" : "");
+      (goal ? " goal" : "") +
+      (i === target && !goal ? " stop" : "") +
+      (guide && guide.step < 3 && guide.target === i && !pick ? " guide" : "");
     const label = (goal ? "★ " : "") + name(i);
     const html =
       (eye || next ? "<i>" + (eye ? icon("eye") : "→ ") + id(i) + "</i>" : "") +
       (goal ||
+      i === target ||
+      i === guide?.target ||
       pick ||
       i === (g.level % 2 ? 11 : 9) ||
       i === g.holder ||
@@ -420,36 +583,54 @@ function render(force = false) {
     const risky =
       i < 2 && path.length === i + 2 && path.some((d) => g.watch.includes(d));
     el.classList.toggle("risky", risky);
-    const disabled = locked || (i < 2 && !!g.flight);
+    const banned = period.noThrow && key === "throw";
+    const disabled = banned || locked || (i < 2 && !!g.flight);
+    el.classList.toggle(
+      "guide",
+      !!guide &&
+        guide.step < 3 &&
+        guide.target === g.focus &&
+        guide.key === key,
+    );
     if (el.disabled !== disabled) el.disabled = disabled;
     el.classList.toggle("used", !!used);
     el.classList.toggle(
       "primary",
-      i < 2
-        ? path.length === i + 2 &&
+      guide
+        ? false
+        : i < 2
+          ? path.length === i + 2 &&
             !path.some((d) => g.watch.includes(d)) &&
             g.left > (i === 0 ? 450 : 800)
-        : i === 2 && !used && !path.length,
+          : i === 2 && !used && !path.length,
     );
     set(
       el.querySelector("small"),
-      locked
-        ? "Locked " +
-            Math.ceil(
-              (g.left +
-                (g.phase === "turn"
-                  ? g.trick.repeat
-                    ? 4000
-                    : { hand: 4000, cough: 2000, pen: 3000 }[g.trick.key]
-                  : 0)) /
-                1000,
-            ) +
-            "s"
-        : risky
-          ? "Watched"
-          : used
-            ? "Recognised"
-            : "",
+      banned
+        ? "Pass only"
+        : locked && g.practice
+          ? "Wait"
+          : locked
+            ? "Locked " +
+              Math.ceil(
+                (g.left +
+                  (g.phase === "turn"
+                    ? g.trick.repeat
+                      ? 4000
+                      : {
+                          hand: g.level === 1 ? 6000 : 4000,
+                          cough: 2000,
+                          pen: 3000,
+                        }[g.trick.key]
+                    : 0)) /
+                  1000,
+              ) +
+              "s"
+            : risky
+              ? "Watched"
+              : used
+                ? "Recognised"
+                : "",
     );
   });
   const touch = main.classList.contains("touch");
@@ -488,7 +669,9 @@ function render(force = false) {
           : path.length === 2
             ? "Pass one desk"
             : path.length === 3
-              ? "Throw two desks"
+              ? period.noThrow
+                ? "Pass one desk only"
+                : "Throw two desks"
               : g.holder === g.focus
                 ? "Pick a neighbour"
                 : "Choose a straight line";
@@ -508,6 +691,27 @@ function render(force = false) {
   }
   if (g.mode === "ready" && g.focus === 10 && touch)
     msg = msg.replace(" to draw Ma’am away.", ".");
+  if (g.level > 0 && g.mode === "ready" && g.focus === 10) msg = period.brief;
+  if (
+    g.level === 3 &&
+    g.mode === "play" &&
+    !warn.length &&
+    g.phase === "look" &&
+    g.step === 0 &&
+    g.stop === 0
+  )
+    msg =
+      "Use the right aisle · " +
+      (g.left / 1000).toFixed(1) +
+      "s before she turns";
+  if (
+    g.level === 2 &&
+    g.phase === "busy" &&
+    g.count === 0 &&
+    ![10, 7, 4].some((i) => g.watch.includes(i))
+  )
+    msg = "Throw to Isha, two desks ahead.";
+  if (guide) msg = guide.text;
   set(status, !warn.length && toast && now < expiry ? toast : msg);
 }
 window.addEventListener("keydown", (e) => {
@@ -516,6 +720,22 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (e.repeat) return e.preventDefault();
   if ((k === " " || k === "enter") && e.target.tagName === "BUTTON") return;
+  if (menu) {
+    if (k === "escape") {
+      e.preventDefault();
+      if (menu === "film") leaveFilm();
+      else if (menu !== "home") show("home");
+      return;
+    }
+    if (k === "tab") {
+      const items = [...modal.querySelectorAll("button:enabled")];
+      const next =
+        items.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
+      items[(next + items.length) % items.length]?.focus();
+      e.preventDefault();
+    }
+    return;
+  }
   if (k === "escape") {
     e.preventDefault();
     return paused ? resume() : pause();
@@ -530,7 +750,8 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       return;
     }
-    if (k === "r" && ["loss", "win"].includes(g.mode)) reset();
+    if (k === "r" && ["loss", "win"].includes(g.mode))
+      reset(g.level, g.practice);
     if (k === "enter" && document.activeElement.tagName !== "BUTTON")
       $("article button").click();
     return;
@@ -570,7 +791,7 @@ window.addEventListener("pointerdown", (e) => {
 function frame(now) {
   const dt = Math.max(0, now - previous);
   previous = now;
-  if (!paused) {
+  if (!paused && !menu) {
     if (["caught", "called"].includes(g.mode)) {
       until -= dt;
       if (until <= 0) skip();
@@ -582,16 +803,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 try {
-  scene = room($("canvas"));
+  scene = room($("canvas"), () => render(true));
   resize();
-  main.focus();
-  entrance();
   new ResizeObserver(resize).observe($("section"));
   window.addEventListener("blur", pause);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
-  matchMedia("(orientation:portrait)").addEventListener("change", pause);
+  matchMedia("(orientation:portrait)").addEventListener("change", () => {
+    if (!menu) pause();
+  });
   requestAnimationFrame(frame);
 } catch (error) {
   console.error(error);

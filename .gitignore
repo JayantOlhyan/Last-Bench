@@ -36,3 +36,8 @@ dist/
 !/.github/README.md
 
 !/sounds.js
+!/periods.js
+!/journey.js
+!/public/how-to-play.mp4
+!/public/first-bell.jpg
+!/journey.test.js

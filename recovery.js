@@ -7,7 +7,8 @@ try {
     hasTouch: true,
     reducedMotion: "reduce",
   });
-  await p.goto("http://127.0.0.1:5178");
+  await p.goto(process.env.GAME_URL || "http://127.0.0.1:5178");
+  await p.locator("article button").first().click();
   const tap = (s) => p.tap(s, { timeout: 7000 });
   const wait = (s) => p.waitForSelector(s, { timeout: 7000 });
   await wait(".seat");
@@ -27,7 +28,7 @@ try {
   await tap('button:has-text("Retry")');
   await tap(".seat:nth-child(12)");
   await tap("nav button:first-child");
-  await wait('button:has-text("Skip")');
+  await wait('article button:has-text("Skip")');
   assert.equal(await p.locator(".scare").count(), 0);
   await tap("article button:first-child");
   await wait('h1:has-text("Caught")');

@@ -695,10 +695,8 @@ main[data-view="loss"] h1 {
 }
 @media (max-height: 345px) and (orientation: landscape) {
   header {
-    height: 40px;
-  }
-  #pause {
-    min-height: 37px;
+    height: 44px;
+    padding-bottom: 0;
   }
   .seat b,
   .seat i {
@@ -732,14 +730,6 @@ nav .risky small {
   }
   nav button:nth-child(n + 3):has(small:not(:empty)) .art {
     width: 23px;
-  }
-}
-@media (max-height: 345px) and (orientation: landscape) {
-  #pause {
-    min-height: 44px;
-  }
-  header {
-    height: 44px;
   }
 }
 /* A light paper edge and dark ink keep the note legible against shirts and desks. */
@@ -850,11 +840,272 @@ main[data-view="win"] article p {
 .seat.watch i {
   background: #182e23;
   color: #fff3d9;
-  box-shadow: 0 0 0 1.5px #ff997c, 0 2px 3px #10281f99;
+  box-shadow:
+    0 0 0 1.5px #ff997c,
+    0 2px 3px #10281f99;
   gap: 3px;
 }
 .seat.watch i .art {
   stroke: #ff997c;
   width: 1.55em;
   height: 1.55em;
+}
+/* The day book doubles as a menu and a record of completed periods. */
+article .copy {
+  display: block;
+  margin: 16px auto 0;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+main[data-view="home"] #modal {
+  background: linear-gradient(90deg, #09291fe6 0%, #08221880 48%, #15270e15);
+  justify-items: start;
+  padding-left: clamp(18px, 6vw, 140px);
+}
+main[data-view="home"] article {
+  width: min(445px, 94vw);
+  text-align: left;
+  padding: 32px 32px 32px 42px;
+  transform: rotate(-1deg);
+}
+main[data-view="home"] h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.13em;
+  letter-spacing: -0.075em;
+  font-size: clamp(35px, 4vw, 57px);
+  transform: skew(-6deg);
+}
+main[data-view="home"] h1 span {
+  color: #105b38;
+}
+main[data-view="home"] h1 .art {
+  width: 1.12em;
+  height: 1.12em;
+}
+main[data-view="home"] article > div:last-child,
+main[data-view="levels"] article > div:last-child {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+main[data-view="home"] article button:nth-child(-n + 2),
+main[data-view="levels"] article button {
+  grid-column: 1/-1;
+}
+main[data-view="home"] article button {
+  font-size: 15px;
+  padding-inline: 5px;
+}
+main[data-view="home"] article button:first-child {
+  font-size: 19px;
+  min-height: 56px;
+}
+main[data-view="levels"] article button:disabled {
+  background: #dcdcd0;
+  color: #464c46;
+  box-shadow: none;
+}
+main[data-view="levels"] article button:not(:last-child) {
+  text-align: left;
+}
+main[data-view="levels"] article small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+main[data-view="levels"] article button:nth-last-child(1) {
+  grid-column: 1/-1;
+}
+main[data-view="recap"] ol {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0;
+}
+main[data-view="recap"] li {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px;
+  border-bottom: 1px solid #1a2e2030;
+}
+main[data-view="film"] article {
+  width: min(510px, 100%);
+  padding: 18px;
+}
+main[data-view="film"] h1 {
+  font-size: 24px;
+}
+main[data-view="film"] video {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: min(47dvh, 78vw);
+  aspect-ratio: 10/9;
+  object-fit: contain;
+  margin: 0 auto;
+  background: #10281f;
+  border-radius: 8px;
+}
+main[data-view="film"] .caption {
+  font-size: clamp(16px, 2.7vh, 21px);
+  font-weight: 800;
+  line-height: 1.27;
+  margin: 10px auto;
+  min-height: 2.55em;
+}
+main[data-view="film"] button {
+  padding-inline: 10px;
+}
+main[data-view="film"] .copy {
+  margin-top: 8px;
+}
+main[data-view="film"] article > div:last-child {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+.seat.stop b,
+.seat.guide b,
+nav button.guide {
+  background: var(--action);
+  color: var(--ink);
+}
+.seat.stop,
+.seat.guide,
+nav button.guide {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+.seat.guide:before {
+  content: "▼";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  translate: -50% -86%;
+  font-size: 21px;
+  line-height: 1;
+  color: var(--action);
+  text-shadow: 0 1px 3px #112c1c;
+}
+.training .timer {
+  display: none;
+}
+.training [role="status"] {
+  color: #ffde76;
+  font-weight: 800;
+}
+#skipPractice {
+  font-size: 14px;
+  min-height: 44px;
+}
+article button {
+  touch-action: manipulation;
+}
+@media (max-width: 680px) {
+  main[data-view="home"] #modal {
+    justify-items: center;
+    padding: 12px;
+    background: #09291f70;
+    align-items: end;
+    padding-bottom: max(7dvh, env(safe-area-inset-bottom));
+  }
+  main[data-view="home"] article {
+    width: min(430px, 100%);
+    padding: 22px 18px 22px 26px;
+    transform: none;
+  }
+  main[data-view="home"] article button {
+    font-size: 13px;
+  }
+  main[data-view="home"] article button:first-child {
+    font-size: 16px;
+  }
+  main[data-view="levels"] article > div:last-child {
+    gap: 6px;
+  }
+  article .copy {
+    margin-top: 10px;
+  }
+  main[data-view="film"] article {
+    padding: 12px;
+  }
+  main[data-view="film"] button {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 539px) {
+  main[data-view="home"] #modal {
+    align-items: center;
+    justify-items: start;
+    padding: 10px 18px;
+  }
+  main[data-view="home"] article {
+    width: min(410px, 88vw);
+    padding: 14px 16px 14px 28px;
+    transform: none;
+  }
+  main[data-view="home"] h1 {
+    font-size: 32px;
+  }
+  main[data-view="home"] article > div:last-child,
+  main[data-view="levels"] article > div:last-child {
+    gap: 6px;
+  }
+  main[data-view="home"] article button {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  main[data-view="home"] article button:first-child {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  main[data-view="home"] article button:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  main[data-view="levels"] article button:not(:last-child) {
+    grid-column: span 1;
+  }
+  main[data-view="levels"] article small {
+    font-size: 11px;
+  }
+  main[data-view="film"] article {
+    width: min(700px, 100%);
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 43% 1fr;
+    gap: 6px;
+    align-items: center;
+  }
+  main[data-view="film"] article h1 {
+    grid-column: 2;
+    font-size: 19px;
+  }
+  main[data-view="film"] .copy {
+    display: contents;
+  }
+  main[data-view="film"] video {
+    grid-column: 1;
+    grid-row: 1/4;
+    height: auto;
+    width: 100%;
+  }
+  main[data-view="film"] .caption {
+    font-size: 15px;
+    margin: 5px;
+  }
+  main[data-view="film"] article > div:last-child {
+    margin: 0;
+    gap: 5px;
+  }
+  main[data-view="film"] button {
+    font-size: 12px;
+    min-height: 44px;
+    padding: 3px;
+  }
+  article button {
+    min-height: 44px;
+  }
+  article .copy {
+    margin-top: 6px;
+  }
 }

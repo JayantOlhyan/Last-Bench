@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import logoURL from "./brand/logo-horizontal.png";
 import { quiz } from "./rules.js";
 
-export function room(canvas) {
+export function room(canvas, onReady) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -153,11 +153,10 @@ export function room(canvas) {
     logo.decode(),
     document.fonts.load('800 150px "Plus Jakarta Sans"'),
   ])
+    .catch(() => {})
     .then(() => {
       prev = "";
-    })
-    .catch(() => {
-      prev = "";
+      onReady?.();
     });
   function display(g) {
     const answer = g.trick?.key === "hand" && g.phase === "busy";

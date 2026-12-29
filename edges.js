@@ -6,7 +6,8 @@ try {
     viewport: { width: 568, height: 320 },
     hasTouch: true,
   });
-  await p.goto("http://127.0.0.1:5178");
+  await p.goto(process.env.GAME_URL || "http://127.0.0.1:5178");
+  await p.locator("article button").first().click();
   await p.waitForSelector(".seat.watch");
   let minGap = Infinity;
   for (const height of [320, 338, 345, 346, 348, 350, 352, 360, 375]) {

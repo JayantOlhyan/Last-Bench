@@ -84,3 +84,68 @@ test("repeated answer freezes, then watches adjacent desks", () => {
   advance(g, 600);
   assert.deepEqual(g.watch, [0, 3, 6, 9, 10]);
 });
+for (const [level, steps] of [
+  [
+    0,
+    [
+      [9, "hand"],
+      [11, "pass"],
+      [5, "throw"],
+      [2, "pass"],
+    ],
+  ],
+  [
+    1,
+    [
+      [11, "hand"],
+      [9, "pass"],
+      [6, "pass"],
+      [3, "pass"],
+      [0, "pass"],
+    ],
+  ],
+  [
+    2,
+    [
+      [9, "hand"],
+      [4, "throw"],
+      [5, "pass"],
+      [2, "pass"],
+    ],
+  ],
+  [
+    3,
+    [
+      [11, "pass"],
+      [8, "pass"],
+      [2, "throw"],
+      [1, "pass"],
+      [11, "pen"],
+      [0, "pass"],
+    ],
+  ],
+])
+  test("period " + (level + 1) + " mastery path", () => {
+    const g = start(level);
+    for (const [i, k] of steps) {
+      g.focus = i;
+      assert.equal(act(g, k), undefined);
+      advance(g, g.flight?.duration ?? 600);
+    }
+    assert.equal(g.mode, "win");
+  });
+test("period restrictions and practice clock", () => {
+  const g = start(1);
+  g.focus = 4;
+  assert.match(act(g, "throw"), /Pass only/);
+  const h = start(2);
+  h.focus = 2;
+  assert.match(act(h, "pass"), /Isha/);
+  const a = start();
+  a.practice = true;
+  a.focus = 9;
+  act(a, "hand");
+  advance(a, 120000);
+  assert.equal(a.time, 60000);
+  assert.equal(a.phase, "busy");
+});
